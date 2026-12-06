@@ -1,0 +1,58 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>資料</title>
+<style>:root{--bg:#f4f2ec;--ink:#24221d;--sub:#6d685c;--line:#d9d4c7;--accent:#b4521f;--bar:rgba(244,242,236,.94);--card:#fffdf8}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b18;--ink:#ece8de;--sub:#a39d8f;--line:#3a372f;--accent:#e58a55;--bar:rgba(28,27,24,.94);--card:#25231f}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bar);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 8px;display:flex;gap:10px;align-items:center}
+header h1{flex:1;min-width:0;margin:0;font-size:.95rem;line-height:1.35;text-wrap:balance}header .n{font-size:.8rem;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+header a{color:var(--accent);font-size:.85rem;text-decoration:none;white-space:nowrap}
+main{max-width:1100px;margin:0 auto;padding:4px 12px calc(env(safe-area-inset-bottom,0px) + 40px)}
+.pg{margin:12px 0 20px;scroll-margin-top:64px}.pn{font-size:.8rem;color:var(--sub);margin:0 0 4px 2px;font-variant-numeric:tabular-nums}.pg.tg .pn{color:var(--accent);font-weight:700}
+.pg .im{width:100%;background:#fff;border:1px solid var(--line);border-radius:4px;overflow:hidden}.pg.tg .im{border:2px solid var(--accent)}.pg img{display:block;width:100%;height:100%}
+.msg{padding:40px 4px;color:var(--sub)}
+.lock{max-width:340px;margin:18vh auto 0;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.lock p{margin:0 0 12px;font-size:.9rem;color:var(--sub)}.lock input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.lock button{margin-top:12px;width:100%;font:inherit;padding:10px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-weight:700}
+.lock .err{color:var(--accent);min-height:1.4em;margin:8px 0 0;font-size:.85rem}
+ul.docs{list-style:none;padding:0;margin:12px 0}ul.docs li{border-bottom:1px solid var(--line)}ul.docs a{display:flex;gap:8px;padding:12px 4px;color:var(--ink);text-decoration:none}ul.docs span{color:var(--sub);font-size:.8rem;margin-left:auto;white-space:nowrap}</style></head><body>
+<header><h1 id="t">資料</h1><span class="n" id="n"></span><a id="home" href="v.html" hidden>一覧</a></header><main id="m"></main>
+<script>
+const SALT="d6758c74e4b4b99949c9eaa232c680d1",ITER=310000,KS="lp-ee0e.key";
+const m=document.getElementById("m"),hx=s=>new Uint8Array(s.match(/../g).map(h=>parseInt(h,16)));
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dec(key,buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12))}
+async function derive(pw){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:hx(SALT),iterations:ITER,hash:"SHA-256"},base,{name:"AES-GCM",length:256},true,["decrypt"])}
+const imp=raw=>crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},true,["decrypt"]);
+let dataBuf;
+async function tryKey(key){dataBuf=dataBuf||await (await fetch("data.bin",{cache:"no-cache"})).arrayBuffer();
+ return JSON.parse(new TextDecoder().decode(await dec(key,dataBuf)))}
+function lock(){m.innerHTML='<form class="lock"><p>パスワードを入れてください</p><input type="password" autocomplete="current-password" autofocus><button>開く</button><p class="err"></p></form>';
+ const f=m.querySelector("form"),e=f.querySelector(".err");
+ f.onsubmit=async ev=>{ev.preventDefault();e.textContent="確認中…";
+  try{const k=await derive(f.querySelector("input").value);const D=await tryKey(k);
+   try{localStorage.setItem(KS,b64(await crypto.subtle.exportKey("raw",k)))}catch(_){}show(k,D)}
+  catch(_){e.textContent="パスワードが違います"}}}
+function show(key,D){
+ const q=new URLSearchParams(location.search);let d=q.get("d"),p=+q.get("p")||0;
+ const h=/^#?(d[0-9a-f]{8})-p?(\d+)$/.exec(decodeURIComponent(location.hash));if(!d&&h){d=h[1];p=+h[2]}
+ const x=D[d];
+ if(!x){document.getElementById("t").textContent="資料の一覧";
+  m.innerHTML=(d?'<p class="msg">この資料は見つかりませんでした。下の一覧から選んでください。</p>':"")+'<ul class="docs">'+Object.entries(D).map(([i,v])=>`<li><a href="v.html?d=${i}&p=1">${v[0].replace(/[<&]/g,c=>c=="<"?"&lt;":"&amp;")}<span>${v[1].length}ページ</span></a></li>`).join("")+"</ul>";return}
+ document.getElementById("home").hidden=false;document.title=x[0];document.getElementById("t").textContent=x[0];
+ const N=x[1].length;if(p<1||p>N)p=1;document.getElementById("n").textContent=`p.${p} / ${N}`;
+ m.innerHTML=x[1].map((r,i)=>`<div class="pg${i+1==p?" tg":""}" id="p${i+1}"><p class="pn">p.${i+1}</p><div class="im" style="aspect-ratio:1/${r}"></div></div>`).join("");
+ const load=async el=>{if(el.dataset.ok)return;el.dataset.ok=1;const n=el.parentNode.id.slice(1);
+  try{const b=await dec(key,await (await fetch(`p/${d}-${n}.bin`)).arrayBuffer());
+   const img=new Image();img.alt="p."+n;img.src=URL.createObjectURL(new Blob([b],{type:"image/webp"}));el.appendChild(img)}catch(_){el.dataset.ok="";}};
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)load(e.target)}),{rootMargin:"1200px 0px"});
+ m.querySelectorAll(".im").forEach(el=>io.observe(el));
+ const tg=document.getElementById("p"+p);let lockScroll=true;const un=()=>{lockScroll=false};
+ ["touchstart","wheel","keydown","mousedown"].forEach(v=>addEventListener(v,un,{once:true,passive:true}));setTimeout(un,10000);
+ const go=()=>{if(lockScroll)tg.scrollIntoView({block:"start"})};go();new ResizeObserver(go).observe(m);
+ const pi=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)document.getElementById("n").textContent=`${e.target.id.replace("p","p.")} / ${N}`}),{rootMargin:"-45% 0px -50% 0px"});
+ m.querySelectorAll(".pg").forEach(el=>pi.observe(el));}
+(async()=>{if(!crypto.subtle){m.innerHTML='<p class="msg">このブラウザでは開けません。</p>';return}
+ const s=localStorage.getItem(KS);
+ if(s){try{const k=await imp(ub64(s));return show(k,await tryKey(k))}catch(_){localStorage.removeItem(KS)}}
+ lock()})();
+</script></body></html>
